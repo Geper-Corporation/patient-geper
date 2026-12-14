@@ -43,6 +43,30 @@ services:
     ports: ["127.0.0.1:${SOMA_PORT:-8002}:8000"]
     restart: unless-stopped
 
+  # SOMA's speech services, from GEPER's soma-chatbot/voice_services (GPU). Started only with COMPOSE_PROFILES=voice.
+  # Ved's voice is the founder's own recording that ships in GEPER (voices/soma-male.wav), used while SOMA_TTS_VOICE_SAMPLE is
+  # unset. Ira's voice is not set up yet: SOMA offers Ira written only until a second service with Ira's sample is added.
+  # With this profile on, set SOMA_STT_URL=http://soma-stt:9001, SOMA_TTS_URL_VED=http://soma-tts-ved:9002 and
+  # SOMA_VOICE_ALLOWED_HOSTS=soma-stt,soma-tts-ved.
+  soma-stt:
+    profiles: [voice]
+    build: { context: "${GEPER_SOMA_CHATBOT_DIR:?the soma-chatbot folder of a GEPER checkout}", dockerfile: voice_services/Dockerfile.stt }
+    environment:
+      SOMA_STT_MODEL: /models/whisper
+    volumes: ["${SOMA_STT_MODEL_DIR:-/srv/soma/models/whisper}:/models/whisper:ro"]
+    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } } }
+    restart: unless-stopped
+
+  soma-tts-ved:
+    profiles: [voice]
+    build: { context: "${GEPER_SOMA_CHATBOT_DIR:?the soma-chatbot folder of a GEPER checkout}", dockerfile: voice_services/Dockerfile.tts }
+    environment:
+      SOMA_TTS_MODEL_DIR: /models/chatterbox
+      SOMA_TTS_VOICE_SAMPLE: ${SOMA_TTS_VED_SAMPLE:-}
+    volumes: ["${SOMA_TTS_MODEL_DIR:-/srv/soma/models/chatterbox}:/models/chatterbox:ro"]
+    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } } }
+    restart: unless-stopped
+
   # Appointment booking. Doctors, tests and hours are entered by the hospital (python -m booking.admin); nothing is offered until then.
   booking:
     build: { context: .., dockerfile: booking-service/Dockerfile }
