@@ -14,7 +14,7 @@ export const KINDS: Array<{ kind: AskableKind; label: string; hint: string }> = 
   { kind: "consent_withdrawal", label: "Withdraw my consent", hint: "Tell us which consent you want to withdraw. Your hospital will explain what it means for your testing before anything changes." },
   { kind: "access", label: "Get a copy of my information", hint: "Ask for the information the hospital holds about you." },
   { kind: "correction", label: "Correct my information", hint: "Tell us what is wrong and what it should say." },
-  { kind: "erasure", label: "Delete my information", hint: "Some records must be kept by law for a set time. Your hospital will tell you what can be deleted and when." },
+  { kind: "erasure", label: "Delete my information", hint: "Your hospital deletes what it can, such as your sign-in, contact details and messages. Your medical records (tests, samples and reports) must be kept by law for a set time, so they stay. Your hospital will tell you what is deleted and when, before anything happens." },
   { kind: "grievance", label: "Make a complaint", hint: "Tell us what went wrong. Complaints are answered within 90 days at most." },
   { kind: "nomination", label: "Name someone to act for me", hint: "Name a person who can use these rights for you if you cannot. Give their name and how to reach them." },
   { kind: "other", label: "Something else", hint: "Ask anything else about your information." },

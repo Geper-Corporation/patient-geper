@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Notice } from "../../components/common/ui";
 import { Wordmark } from "../../components/layout/Wordmark";
 import { ApiError, errorMessage } from "../../services/api-client";
-import { auth } from "../../services/auth";
+import { auth, choiceKey, choiceLabel } from "../../services/auth";
 import type { OrganisationChoice } from "../../types/api";
 
 export const NOT_AVAILABLE = "Password reset by email isn't set up at your hospital yet. Please contact your hospital to reset it.";
@@ -50,7 +50,7 @@ export function ForgotPassword() {
     if (password !== again) { setError("The two passwords don't match."); return; }
     if (choices && !orgId) { setError("Choose the hospital whose account this is for."); return; }
     void run(async () => {
-      const result = await auth.completeReset(code, password, orgId || undefined);
+      const result = await auth.completeReset(code, password, choices?.find((c) => choiceKey(c) === orgId));
       if (result.kind === "choose") { setChoices(result.organisations); return; }
       navigate("/portal/login?reset=done", { replace: true });
     });
@@ -79,11 +79,11 @@ export function ForgotPassword() {
             <input id="reset-again" type="password" autoComplete="new-password" maxLength={1024} value={again} onChange={(e) => setAgain(e.target.value)} />
             {choices && (
               <fieldset>
-                <legend>This email has accounts at more than one hospital. Which one is this for?</legend>
+                <legend>{choices.some((c) => c.account_id && c.label) ? "This email has more than one account. Which one is this for?" : "This email has accounts at more than one hospital. Which one is this for?"}</legend>
                 {choices.map((c) => (
-                  <label key={c.org_id} className="choice">
-                    <input type="radio" name="reset-organisation" value={c.org_id} checked={orgId === c.org_id} onChange={() => setOrgId(c.org_id)} />
-                    {c.name}
+                  <label key={choiceKey(c)} className="choice">
+                    <input type="radio" name="reset-organisation" value={choiceKey(c)} checked={orgId === choiceKey(c)} onChange={() => setOrgId(choiceKey(c))} />
+                    {choiceLabel(c)}
                   </label>
                 ))}
               </fieldset>
