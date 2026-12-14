@@ -10,6 +10,8 @@
 #   @DIST_DIR@       absolute path of the built frontend (`npm run build` -> dist/)
 #   @API_UPSTREAM@   the GEPER API address reachable ONLY from this proxy              e.g. 127.0.0.1:8000
 #   @DIRECTORY_UPSTREAM@  the public hospital directory service (clinical.directory_app), reachable ONLY from this proxy   e.g. 127.0.0.1:8001
+#   @SOMA_UPSTREAM@  SOMA's speech service (soma-service), reachable ONLY from this proxy                 e.g. 127.0.0.1:8002
+#   @BOOKING_UPSTREAM@  appointment booking (booking-service), reachable ONLY from this proxy              e.g. 127.0.0.1:8003
 #   @SNIPPET_DIR@    where the two rendered geper-headers-*.conf snippets are
 #   @TLS_CERT@ @TLS_KEY@   certificate chain and key for @STAGING_HOST@
 #   @HSTS@           staging: "max-age=300"; production (after HTTPS-only is confirmed and the domain owner accepts it): "max-age=31536000; includeSubDomains"
@@ -79,6 +81,37 @@ server {
         try_files $uri /app/index.html;
         include @SNIPPET_DIR@/geper-headers-app.conf;
         add_header Cache-Control "no-cache" always;
+    }
+
+    # ── SOMA's speech (soma-service). Listed BEFORE /portal/ so it wins; it needs the session cookie (it asks the API who is calling). ──
+    location ^~ /portal/soma/ {
+        client_max_body_size 8m;                                  # a spoken question: base64 WAV of up to 4 MiB
+        proxy_pass http://@SOMA_UPSTREAM@;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host              $http_host;           # its Origin check compares Origin to this Host
+        proxy_set_header X-Forwarded-For   $remote_addr;
+        proxy_set_header X-Forwarded-Host  "";
+        proxy_read_timeout 180s;                                  # making a voice takes a while
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Server;
+        include @SNIPPET_DIR@/geper-headers-api.conf;
+    }
+
+    # ── appointment booking (booking-service): anonymous, so the patient's cookie never reaches it ─────────────────────────
+    location ^~ /booking/ {
+        client_max_body_size 64k;
+        proxy_pass http://@BOOKING_UPSTREAM@;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Forwarded-For   $remote_addr;
+        proxy_set_header Cookie            "";
+        proxy_set_header Authorization     "";
+        proxy_read_timeout 30s;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Server;
+        include @SNIPPET_DIR@/geper-headers-api.conf;
     }
 
     # ── the patient API ONLY. Staff and administration prefixes are deliberately NOT forwarded by the patient host: they answer 404. ──

@@ -4,13 +4,21 @@
 
 ## Order
 
-1. Review and merge backend branch `patient-portal-backend`; deploy the backend first. It needs database migration `0026_patient_facing_reports` and `0027_patient_report_provenance` (run by the hospital DBA; see the backend's DBA runbook, 7g and 7h),
-   and a caller that still sends `org_id` keeps working. The new portal needs the new backend.
-   The hospital directory also needs migration `0028_hospital_directory` and its own service
-   ([details](MY_GE_FILE_PHASE_3_HOSPITAL_DIRECTORY.md#to-run-the-service)); no Compose or bootstrap entry exists for it yet.
+1. Deploy the GEPER backend from `master` (it carries the patient routes this portal calls, including the report download,
+   GEPER PR 167). Turn on `CLINICAL_PATIENT_SUMMARY_ENABLED=1` only once the summary wording is approved: until then every
+   download and summary says "not ready yet".
 2. `npm ci` then `npm run build`; publish `dist/` under `/app/`.
-3. Configure the reverse proxy from `deploy/proxy/` (nginx or Caddy).
-4. Run the staging checks below with synthetic accounts.
+3. Start the other services with `deploy/docker-compose.patient-services.yml`: the hospital directory (GEPER's
+   `clinical.directory_app`, from the GEPER image), SOMA's speech service (`soma-service`) and booking (`booking-service`).
+   Each listens on 127.0.0.1 only.
+4. Configure the reverse proxy from `deploy/proxy/` (nginx: `/app/`, `/portal/soma/`, `/portal/`, `/booking/`, `/directory/`).
+5. Run the staging checks below with synthetic accounts.
+
+SOMA's voice: point `SOMA_STT_URL` at GEPER's faster-whisper service and `SOMA_TTS_URL_VED` / `SOMA_TTS_URL_IRA` at two
+Chatterbox services started with Ved's and Ira's samples (GEPER `soma-chatbot/voice_services`), and list those hosts in
+`SOMA_VOICE_ALLOWED_HOSTS`. Without them SOMA still works, written only. Written consent from the two voice owners and a privacy
+review of patient voice recordings are needed before real patients use the microphone. SOMA's model routes (`ask`,
+`understand`, `explain`) refuse outside `SOMA_ENVIRONMENT=development`, because the model has had no clinical validation.
 
 ## Requirements
 
@@ -21,11 +29,8 @@
 - One API process, or an additional shared rate limit at the proxy (the built-in throttle is per process).
 - Organisation phone and general e-mail filled in: the portal shows them wherever a patient must contact the hospital.
 - Log retention for proxy and API logs.
-- The backend's final-report store (S3) configured and reachable from the API that serves patients, with read access.
-  Without it every download answers "temporarily unavailable".
-- Patient-report wording clinically reviewed, then drafted by one Approver and approved by another in each hospital
-  (backend `docs/patient_report/`). Until then, and until each report's patient version is approved, patients get no PDF.
-  Reports released before this feature need a patient report made for them.
+- The patient's PDF is the report's sealed plain-language summary: an Approver seals it after sign-off, and it is served only
+  with `CLINICAL_PATIENT_SUMMARY_ENABLED=1`. The signed clinical PDF is never offered to patients.
 - The laboratory's verified name and address entered in the `frame` wording. **Never set
   `CLINICAL_PATIENT_REPORT_ALLOW_SYNTHETIC_DATA` in staging or production.**
 - `CLINICAL_DEPLOYMENT_ENVIRONMENT` set to `production` or `staging` (unset also means production). The service refuses to

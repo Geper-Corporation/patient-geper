@@ -30,20 +30,25 @@ def records(path, cookie):
     }[path]
 
 
-def client(model=None, environment="development"):
+def client(model=None, environment="development", voice=None):
     seen = []
 
     def recorder(system, question):
         seen.append((system, question))
         return "An answer."
 
-    return TestClient(create_app(records, model or recorder, environment)), seen
+    return TestClient(create_app(records, model or recorder, environment, voice)), seen
 
 
-def test_refuses_to_start_outside_development():
+def test_outside_development_the_model_routes_refuse_and_the_model_is_never_called():
     for environment in ("", "production", "staging"):
-        with pytest.raises(RuntimeError):
-            client(environment=environment)
+        http, seen = client(environment=environment)
+        for path, body in (("/portal/soma/ask", {"question": "hello"}), ("/portal/soma/understand", {"text": "hello"}),
+                           ("/portal/soma/explain", {"question": "what is qc", "page": "", "lang": "en"})):
+            refused = http.post(path, json=body, headers={"Cookie": ALICE})
+            assert refused.status_code == 503 and refused.json() == {"detail": "model_not_enabled"}, path
+        assert seen == []
+        assert http.get("/portal/soma/status", headers={"Cookie": ALICE}).json()["model"] is False
 
 
 def test_no_session_means_no_answer_and_no_model_call():

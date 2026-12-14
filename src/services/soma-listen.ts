@@ -12,8 +12,6 @@ export const speech = {
   understand: (text: string) => api<{ intent: string }>("/portal/soma/understand", { method: "POST", body: { text }, timeoutMs: 20_000 }),
   /** A local model explains a test or a word in a few sentences, having read what is on the patient's page. */
   explain: (question: string, page: string, lang: "en" | "hi") => api<{ answer: string }>("/portal/soma/explain", { method: "POST", body: { question, page, lang }, timeoutMs: 60_000 }),
-  /** A local model keeps a frightened patient company. It is given only what they and SOMA said in this conversation, never their records. */
-  comfort: (history: Array<{ who: "patient" | "soma"; text: string }>, lang: "en" | "hi") => api<{ answer: string }>("/portal/soma/comfort", { method: "POST", body: { history, lang }, timeoutMs: 45_000 }),
   /** One sentence in Ved's or Ira's voice. */
   toSpeech: (text: string, voice: Character) => api<Recording>("/portal/soma/speak", { method: "POST", body: { text, voice }, timeoutMs: 120_000 }),
 };
