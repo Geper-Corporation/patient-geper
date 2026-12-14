@@ -45,9 +45,9 @@ services:
 
   # SOMA's speech services, from GEPER's soma-chatbot/voice_services (GPU). Started only with COMPOSE_PROFILES=voice.
   # Ved's voice is the founder's own recording that ships in GEPER (voices/soma-male.wav), used while SOMA_TTS_VOICE_SAMPLE is
-  # unset. Ira's voice is not set up yet: SOMA offers Ira written only until a second service with Ira's sample is added.
-  # With this profile on, set SOMA_STT_URL=http://soma-stt:9001, SOMA_TTS_URL_VED=http://soma-tts-ved:9002 and
-  # SOMA_VOICE_ALLOWED_HOSTS=soma-stt,soma-tts-ved.
+  # unset. Ira's voice comes from her sample, kept on the server only (never in git): SOMA_TTS_IRA_SAMPLE names that WAV file.
+  # With this profile on, set SOMA_STT_URL=http://soma-stt:9001, SOMA_TTS_URL_VED=http://soma-tts-ved:9002,
+  # SOMA_TTS_URL_IRA=http://soma-tts-ira:9002 and SOMA_VOICE_ALLOWED_HOSTS=soma-stt,soma-tts-ved,soma-tts-ira.
   soma-stt:
     profiles: [voice]
     build: { context: "${GEPER_SOMA_CHATBOT_DIR:?the soma-chatbot folder of a GEPER checkout}", dockerfile: voice_services/Dockerfile.stt }
@@ -64,6 +64,18 @@ services:
       SOMA_TTS_MODEL_DIR: /models/chatterbox
       SOMA_TTS_VOICE_SAMPLE: ${SOMA_TTS_VED_SAMPLE:-}
     volumes: ["${SOMA_TTS_MODEL_DIR:-/srv/soma/models/chatterbox}:/models/chatterbox:ro"]
+    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } } }
+    restart: unless-stopped
+
+  soma-tts-ira:
+    profiles: [voice]
+    build: { context: "${GEPER_SOMA_CHATBOT_DIR:?the soma-chatbot folder of a GEPER checkout}", dockerfile: voice_services/Dockerfile.tts }
+    environment:
+      SOMA_TTS_MODEL_DIR: /models/chatterbox
+      SOMA_TTS_VOICE_SAMPLE: /voice/ira.wav
+    volumes:
+      - "${SOMA_TTS_MODEL_DIR:-/srv/soma/models/chatterbox}:/models/chatterbox:ro"
+      - "${SOMA_TTS_IRA_SAMPLE:?the WAV file of Ira's voice sample on this server}:/voice/ira.wav:ro"
     deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }] } } }
     restart: unless-stopped
 

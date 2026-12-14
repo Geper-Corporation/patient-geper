@@ -16,7 +16,8 @@
 
 SOMA's voice (decided 2026-12-14): Ved speaks in the founder's own voice, the recording GEPER already ships as
 `soma-chatbot/voice_services/voices/soma-male.wav`; start it with `COMPOSE_PROFILES=voice` (see the compose file). Ira's
-sample is still to come, so Ira is written only for now. In general: point `SOMA_STT_URL` at GEPER's faster-whisper service and `SOMA_TTS_URL_VED` / `SOMA_TTS_URL_IRA` at two
+voice comes from her own sample (a 7-second Tamil recording, received Dec 14), which is kept on the server and never in git;
+set `SOMA_TTS_IRA_SAMPLE` to it. In general: point `SOMA_STT_URL` at GEPER's faster-whisper service and `SOMA_TTS_URL_VED` / `SOMA_TTS_URL_IRA` at two
 Chatterbox services started with Ved's and Ira's samples (GEPER `soma-chatbot/voice_services`), and list those hosts in
 `SOMA_VOICE_ALLOWED_HOSTS`. Without them SOMA still works, written only. Written consent from the two voice owners and a privacy
 review of patient voice recordings are needed before real patients use the microphone. SOMA's model routes (`ask`,
