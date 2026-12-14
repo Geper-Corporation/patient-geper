@@ -1,5 +1,15 @@
 // Shapes of the GEPER patient API, read from clinical/portal_endpoints.py and auth_endpoints.py.
-export interface Patient { patient_id: string; name: string; dob: string; sex: string }
+export interface Patient {
+  patient_id: string;
+  name: string;
+  dob: string;
+  sex: string;
+  /** Who is using this session: null (or absent, on an older backend) for the patient's own login. */
+  acting_as?: ActingAs | null;
+}
+
+/** A parent or guardian signed in for a child under 18. `until` is the last day the login works (a date), or null. */
+export interface ActingAs { kind: "guardian"; guardian_name: string; relationship: string; until?: string | null }
 
 export interface Account {
   email: string;
@@ -48,9 +58,46 @@ export interface ReportVersion {
   is_retracted: boolean;
 }
 
-export interface Consent { scope: string; recorded_at: string; withdrawn_at: string | null; status: "active" | "withdrawn" | "replaced" }
+export interface Consent {
+  scope: string;
+  recorded_at: string;
+  withdrawn_at: string | null;
+  status: "active" | "withdrawn" | "replaced";
+  /** The privacy notice the consent was given under, e.g. "2026-12-v1". Null for consents recorded before notices were versioned. */
+  notice_version?: string | null;
+}
 
-export interface OrganisationChoice { org_id: string; name: string }
+/**
+ * One entry of a 409 `organisation_choice_required`. A newer backend also sends `account_id` and `label` ("As guardian of Asha", or the
+ * hospital's name for the person's own login): then two entries can share one `org_id`, and the choice is answered with `account_id`.
+ */
+export interface OrganisationChoice { org_id: string; name: string; account_id?: string; label?: string }
+
+/** `GET /portal/me/data-contact`: the person at the hospital who answers questions about how the patient's data is used. */
+export interface DataContact { name: string; title: string; email: string; phone: string | null; address: string | null; updated_at: string }
+
+/** `GET /portal/me/consent-notice`: the privacy notice consents are given under now. */
+export interface ConsentNotice { version: string; text: string; effective_from: string }
+
+/** `GET /portal/me/erasure`: an approved request to delete the patient's information. */
+export interface Erasure {
+  state: "scheduled" | "cancelled" | "completed";
+  approved_at: string;
+  delete_after: string;
+  what_is_deleted: string[];
+  what_is_kept: string[];
+}
+
+/** `GET /portal/me/breach-notices`: a notice the hospital sent the patient about a breach that affected their data. */
+export interface BreachNotice {
+  notice_id: string;
+  sent_at: string;
+  description: string;
+  consequences: string;
+  mitigation: string;
+  safety_measures: string;
+  contact: string;
+}
 
 /**
  * `GET /portal/me/reports/{id}/summary`: the sealed plain-language summary of one released report (GEPER option B1).

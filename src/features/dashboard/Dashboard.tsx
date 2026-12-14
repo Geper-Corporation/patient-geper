@@ -6,6 +6,7 @@ import { useNotices } from "../../components/layout/TopActions";
 import { DownloadReport } from "../../components/reports/DownloadReport";
 import { StageTracker } from "../../components/tests/StageTracker";
 import { useLoad } from "../../hooks/useLoad";
+import { ErasureBanner } from "../privacy/Erasure";
 import { reports as reportsApi } from "../../services/reports";
 import { getTests } from "../../services/tests";
 import type { Report, ReportVersion, Test } from "../../types/api";
@@ -174,6 +175,8 @@ export function Dashboard() {
   useEffect(() => { document.title = "Laboratory · MY GE FILE"; }, []);
 
   return (
+    <>
+    <ErasureBanner brief />
     <div className="lab">
       <header className="lab-hero">
         <div className="lab-art" aria-hidden="true" />
@@ -206,5 +209,6 @@ export function Dashboard() {
         </ul>
       </nav>
     </div>
+    </>
   );
 }

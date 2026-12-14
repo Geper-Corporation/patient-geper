@@ -910,3 +910,11 @@ html[data-theme="dark"] .shell .wordmark g, html[data-theme="dark"] .shell .word
 @keyframes bell-ring { 0%, 100% { transform: rotate(0) } 15% { transform: rotate(18deg) } 35% { transform: rotate(-16deg) } 55% { transform: rotate(10deg) } 75% { transform: rotate(-6deg) } }
 @keyframes bell-pulse { 0% { box-shadow: 0 0 0 0 rgb(70 168 255 / .7) } 100% { box-shadow: 0 0 0 .6rem rgb(70 168 255 / 0) } }
 @media (prefers-reduced-motion: reduce) { .round-button.bell-new svg, .round-button.bell-new .dot { animation: none; } }
+
+/* ── India privacy: a guardian acting for a child, notice text ── */
+.acting-as { margin: 0 0 var(--gap); padding: .55rem .9rem; border: 1px solid var(--blue-line); background: var(--blue-soft); border-radius: var(--radius-small); font-weight: 600; }
+.notice-text, .address { white-space: pre-wrap; overflow-wrap: anywhere; }
+.current-notice { margin-top: .75rem; }
+.current-notice .notice-text { max-height: 24rem; overflow-y: auto; padding: .7rem .9rem; border: 1px solid var(--blue-line); border-radius: var(--radius-small); }
+.breach-notice { display: block; padding: .8rem 0; }
+.breach-notice p { margin: .2rem 0; }

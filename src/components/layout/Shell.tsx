@@ -5,6 +5,7 @@ import { Soma } from "../../features/dashboard/Soma";
 import { ErrorBoundary } from "../common/ErrorBoundary";
 import { Icon, type IconName } from "../common/Icon";
 import { ConfirmDialog } from "../common/ui";
+import { ActingAsLine } from "./ActingAs";
 import { Bell, NoticesProvider, ProfileMenu } from "./TopActions";
 import { ThemeLamp } from "./ThemeLamp";
 import { Wordmark } from "./Wordmark";
@@ -84,6 +85,7 @@ export function Shell() {
         </div>
       </nav>
       <main id="main" ref={main} tabIndex={-1} className="content">
+        <ActingAsLine />
         <Soma />
         {/* keyed by address, so moving to another page leaves a failed one behind */}
         <ErrorBoundary key={pathname}><Outlet /></ErrorBoundary>

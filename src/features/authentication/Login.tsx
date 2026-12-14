@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { Icon } from "../../components/common/Icon";
 import { Loading, Notice } from "../../components/common/ui";
 import { ApiError, errorMessage } from "../../services/api-client";
-import { auth } from "../../services/auth";
+import { auth, choiceKey, choiceLabel } from "../../services/auth";
 import type { OrganisationChoice } from "../../types/api";
 import { GeFilePencil } from "./GeFilePencil";
 import { GeneticBackdrop } from "./GeneticBackdrop";
@@ -49,12 +49,12 @@ export function Login() {
     e.preventDefault();
     if (busy) return;
     if (!email.trim() || !password) { setError("Enter your email address and password."); return; }
-    if (choices && !orgId) { setError("Choose which hospital you want to sign in to."); return; }
+    if (choices && !orgId) { setError(choices.some((c) => c.account_id && c.label) ? "Choose which record you want to sign in to." : "Choose which hospital you want to sign in to."); return; }
     setBusy(true);
     setError(null);
     setReveal(false);
     try {
-      const result = await auth.login(email, password, choices ? orgId : undefined);
+      const result = await auth.login(email, password, choices?.find((c) => choiceKey(c) === orgId));
       if (result.kind === "choose") setChoices(result.organisations);
       else if (result.kind === "code") { setPassword(""); setCodeStep(true); }
       else { setPassword(""); await refresh(); }
@@ -108,11 +108,11 @@ export function Login() {
 
             {choices && (
               <fieldset>
-                <legend>You have records at more than one hospital. Which do you want to see?</legend>
+                <legend>{choices.some((c) => c.account_id && c.label) ? "This email opens more than one record. Which do you want to see?" : "You have records at more than one hospital. Which do you want to see?"}</legend>
                 {choices.map((c) => (
-                  <label key={c.org_id} className="choice">
-                    <input type="radio" name="organisation" value={c.org_id} checked={orgId === c.org_id} onChange={() => setOrgId(c.org_id)} />
-                    {c.name}
+                  <label key={choiceKey(c)} className="choice">
+                    <input type="radio" name="organisation" value={choiceKey(c)} checked={orgId === choiceKey(c)} onChange={() => setOrgId(choiceKey(c))} />
+                    {choiceLabel(c)}
                   </label>
                 ))}
               </fieldset>
