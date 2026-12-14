@@ -3,6 +3,7 @@ import { Card, Facts, Gate, Notice, PageHeader } from "../../components/common/u
 import { useLoad } from "../../hooks/useLoad";
 import { patient as patientApi } from "../../services/patient";
 import { formatDate, sexLabel } from "../../utils/format";
+import { AskToCorrect, DownloadMyData } from "./MyData";
 
 export function Profile() {
   const load = useLoad((s) => Promise.all([patientApi.getProfile(s), patientApi.getAccount(s)]));
@@ -22,12 +23,16 @@ export function Profile() {
               ]} />
             </Card>
             <Notice title="Something wrong?">
-              <p>You can't edit these details online. Please contact {account.organisation_name} to correct them.</p>
+              <p>Your hospital keeps these details, so they change them for you. Ask below, or contact {account.organisation_name}.</p>
               <HospitalContact account={account} />
             </Notice>
           </div>
         )}
       </Gate>
+      <div className="split">
+        <AskToCorrect />
+        <DownloadMyData />
+      </div>
     </>
   );
 }

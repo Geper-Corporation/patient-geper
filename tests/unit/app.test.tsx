@@ -266,11 +266,13 @@ describe("pages", () => {
     expect(await screen.findByRole("heading", { name: "Nothing to show yet" })).toBeInTheDocument();
   });
 
-  it("profile and privacy are read-only", async () => {
+  it("profile details are not edited directly: a correction is a request to the hospital", async () => {
     await open("/portal/profile");
     await heading("Profile");
     expect(await screen.findByText("3 Feb 1990")).toBeInTheDocument();
-    expect(screen.getAllByRole("textbox").map((box) => box.getAttribute("aria-label"))).toEqual(["Ask SOMA a question"]); // SOMA's bar is the only one
+    // SOMA's bar, and the one box of the correction request; no field edits the record itself
+    expect(screen.getAllByRole("textbox").map((box) => box.getAttribute("aria-label") ?? box.id)).toEqual(["Ask SOMA a question", "correct-value"]);
+    expect(screen.getByRole("button", { name: "Ask my hospital to correct it" })).toBeInTheDocument();
     expect(screen.queryByText(patient.patient_id)).toBeNull();
   });
 
