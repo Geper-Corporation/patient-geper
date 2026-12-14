@@ -8,6 +8,7 @@ import { getTests } from "../../services/tests";
 import { formatDate, shortRef } from "../../utils/format";
 import { isStanding, isWithdrawn, newestFirst, reportStatus, standing, testName, testStatus } from "../../utils/model";
 import { stageState } from "../../utils/stages";
+import { AskToCancel } from "./AskToCancel";
 
 const date = (d: string | null | undefined) => (d ? formatDate(d) : null);
 
@@ -55,6 +56,11 @@ export function TestDetail() {
               <Card title="Dates">
                 <Facts items={dates} />
               </Card>
+              {!t.cancelled_at && status.key !== "cancelled" && mine.length === 0 && (
+                <Card title="Cancel this test">
+                  <AskToCancel orderId={t.order_id} />
+                </Card>
+              )}
               <Card title="Reports for this test">
                 {mine.length === 0 ? (
                   <p className="muted">

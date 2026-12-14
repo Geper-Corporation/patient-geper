@@ -28,9 +28,13 @@ Cookie `clinical_patient_session`: `HttpOnly; Secure; SameSite=Strict; Path=/por
 | `/portal/me/test-details` (**new**) | `[{order_id, test_name, sample_received_at, quality_checked_at, analysis_completed_at}]` |
 | `/portal/me/reports` | released reports `{report_id, order_id, released_at, is_retracted}` or `{status:"withdrawn", report_id, released_at, withdrawn_at, notice}` |
 | `/portal/me/reports/{report_id}` | one of the above; withdrawn answers 410 with the notice |
-| `/portal/me/reports/{report_id}/document` (**new**) | the approved **patient report**, `application/pdf`, as an attachment · 401 not the patient's own released report · 404 `report_document_not_available` (no approved patient report; the clinical PDF is never offered instead) · 410 withdrawal notice · 503 `report_document_temporarily_unavailable` |
+| `/portal/me/reports/{report_id}/document` | the patient's downloadable report: the **sealed plain-language summary** (option B1) laid out as a PDF, `application/pdf`, as an attachment (GEPER PR 167). Same gate as `/summary`: every miss, including the deployment switch `CLINICAL_PATIENT_SUMMARY_ENABLED` being off, is the anonymous 401, which the portal shows as "not ready yet". The signed clinical PDF is never offered · 503 `report_document_temporarily_unavailable` |
 | `/portal/me/trends` | `[{report_id, order_id, released_at, amends_report_id, superseded_by_report_id, is_retracted}]` |
 | `/portal/me/consents` (**new**) | `[{scope, recorded_at, withdrawn_at, status:"active"|"withdrawn"|"replaced"}]` |
+| `/portal/me/data-summary` | counts of what is held, consent statuses, recipients, declared processors (Privacy page) |
+| `/portal/me/requests` (`GET`, `POST {kind, details}`) | the patient's own requests (consent withdrawal, access, correction, erasure, grievance, nomination, other); asking changes nothing by itself |
+| `/portal/me/request-timelines` | days the hospital takes to answer each kind |
+| `POST /portal/me/tests/{order_id}/cancellation-requests` `{reason?}` | asks for one of the patient's own tests to be cancelled; 409 when one is already open (Test page) |
 
 Stages: `order, sample, qc, analysis, review, report`. States: `not_started, in_progress, completed, failed, cancelled`.
 Anything else is displayed as "Unknown".

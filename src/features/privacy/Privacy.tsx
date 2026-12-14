@@ -4,6 +4,8 @@ import { useLoad } from "../../hooks/useLoad";
 import { patient as patientApi } from "../../services/patient";
 import { privacy } from "../../services/privacy";
 import { formatDate } from "../../utils/format";
+import { DataHeld } from "./DataHeld";
+import { PrivacyRequests } from "./PrivacyRequests";
 
 const STATUS = { active: ["good", "Active"], withdrawn: ["warn", "Withdrawn"], replaced: ["neutral", "Replaced"] } as const;
 export const scopeLabel = (scope: string) => scope.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -12,7 +14,7 @@ export function Privacy() {
   const load = useLoad((s) => Promise.all([privacy.getConsents(s), patientApi.getAccount(s)]));
   return (
     <>
-      <PageHeader art="privacy" eyebrow="Your account" title="Privacy & consent" intro="The consent your hospital has recorded for you, and how this portal handles your information." />
+      <PageHeader art="privacy" eyebrow="Your account" title="Privacy & consent" intro="The consent your hospital has recorded for you, what it holds about you, and requests you can make about your information." />
       <Gate load={load}>
         {([consents, account]) => (
           <div className="split">
@@ -35,12 +37,14 @@ export function Privacy() {
               )}
             </Card>
             <Notice title="Changing or withdrawing consent">
-              <p>You can't change consent online. Contact {account.organisation_name}, who will explain what withdrawing would mean for your testing and record your decision.</p>
+              <p>To withdraw consent, choose "Withdraw my consent" under Make a request below. {account.organisation_name} will explain what withdrawing would mean for your testing before recording your decision. You can also contact them directly.</p>
               <HospitalContact account={account} />
             </Notice>
           </div>
         )}
       </Gate>
+      <PrivacyRequests />
+      <DataHeld />
       <Card title="How this portal handles your information">
         <ul className="bullets">
           <li>You see only your own records, after signing in.</li>
@@ -48,7 +52,7 @@ export function Privacy() {
           <li>It contains no advertising or analytics.</li>
           <li>On a shared computer, sign out and close the browser when you finish.</li>
         </ul>
-        <p className="muted">For your hospital's privacy notice, or to request access to or correction of your data, contact your hospital.</p>
+        <p className="muted">For your hospital's privacy notice, contact your hospital.</p>
       </Card>
     </>
   );

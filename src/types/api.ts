@@ -64,3 +64,33 @@ export interface ReportSummary {
   next_steps: string;
   limits: string;
 }
+
+/** `GET /portal/me/data-summary` (DPDP s.11): counts of what the hospital's laboratory system holds, and who reports went to. */
+export interface DataSummary {
+  record_created_at: string;
+  held: { identity_record: number; external_identifiers: number; test_orders: number; samples: number; variant_files: number; interpretations: number; reports: number };
+  genomic_file_retention_days: number[];
+  consents: Array<{ scope: string; recorded_at: string; status: "active" | "withdrawn" | "superseded"; withdrawn_at: string | null }>;
+  released_to: Array<{ recipient: string; release_count: number; first_released_at: string; last_released_at: string }>;
+  processors: { declared: boolean; declared_by_deployment: boolean; entries: Array<{ name: string; role: string; data_shared: string }> };
+  scope_notice: string;
+}
+
+export type RequestKind = "grievance" | "access" | "correction" | "erasure" | "consent_withdrawal" | "nomination" | "other" | "order_cancellation";
+
+/** `GET/POST /portal/me/requests` (DPDP ss.12-14). Recording a request changes nothing by itself; staff answer it. */
+export interface PrivacyRequest {
+  request_id: string;
+  kind: RequestKind | string;
+  channel: string;
+  details: string;
+  submitted_at: string;
+  due_by: string;
+  status: "submitted" | "acknowledged" | "resolved" | "rejected" | string;
+  overdue: boolean;
+  events: Array<{ event: string; recorded_at: string; note: string }>;
+  order_id: string | null;
+}
+
+/** `GET /portal/me/request-timelines`: how long the hospital takes to answer each kind of request. */
+export interface RequestTimeline { kind: string; respond_within_days: number; legal_maximum_days: number | null }

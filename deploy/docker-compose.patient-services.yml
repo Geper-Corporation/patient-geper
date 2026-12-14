@@ -1,0 +1,66 @@
+# =============================================================================
+# The three services My GE File needs besides the GEPER API, for the reverse proxy in deploy/proxy/ to reach on this host.
+# Read docs/PATIENT_PORTAL_DEPLOYMENT.md first. Each listens on 127.0.0.1 only: patients reach them through the proxy.
+#
+#   docker compose -f deploy/docker-compose.patient-services.yml --env-file .env.patient up -d --build
+#
+# The portal itself is static files: `npm ci && npm run build`, then the proxy serves dist/ at /app/.
+# =============================================================================
+
+services:
+  # The public hospital directory: GEPER's own app (clinical.directory_app), from the GEPER clinical image, with its own
+  # database role (clinical_directory) and nothing else.
+  directory:
+    image: ${CLINICAL_IMAGE:-geper-clinical:slim}
+    command: ["python", "-I", "-m", "uvicorn", "clinical.directory_app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      CLINICAL_DIRECTORY_DSN_FILE: /run/secrets/directory_dsn
+      CLINICAL_DEPLOYMENT_ENVIRONMENT: ${CLINICAL_DEPLOYMENT_ENVIRONMENT:-production}
+      CLINICAL_TRUSTED_PROXIES: ${PATIENT_PROXY_ADDRESS:-127.0.0.1}
+      FORWARDED_ALLOW_IPS: ${PATIENT_PROXY_ADDRESS:-127.0.0.1}
+    secrets: [directory_dsn]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${DIRECTORY_PORT:-8001}:8000"]
+    restart: unless-stopped
+
+  # SOMA's ears and voice. Speech works wherever SOMA_STT_URL / SOMA_TTS_URL_VED / SOMA_TTS_URL_IRA point at GEPER's speech
+  # services (soma-chatbot/voice_services in the GEPER repository). The model routes stay off outside development.
+  soma:
+    build: { context: .., dockerfile: soma-service/Dockerfile }
+    environment:
+      SOMA_PORTAL_API_URL: ${SOMA_PORTAL_API_URL:?the GEPER API as this container reaches it, e.g. http://host.docker.internal:8000}
+      SOMA_ENVIRONMENT: ${SOMA_ENVIRONMENT:-production}
+      SOMA_STT_URL: ${SOMA_STT_URL:-}
+      SOMA_TTS_URL_VED: ${SOMA_TTS_URL_VED:-}
+      SOMA_TTS_URL_IRA: ${SOMA_TTS_URL_IRA:-}
+      SOMA_VOICE_ALLOWED_HOSTS: ${SOMA_VOICE_ALLOWED_HOSTS:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${SOMA_PORT:-8002}:8000"]
+    restart: unless-stopped
+
+  # Appointment booking. Doctors, tests and hours are entered by the hospital (python -m booking.admin); nothing is offered until then.
+  booking:
+    build: { context: .., dockerfile: booking-service/Dockerfile }
+    environment:
+      BOOKING_DB: /data/booking.sqlite3
+      BOOKING_DIRECTORY_URL: http://directory:8000
+      BOOKING_ENVIRONMENT: ${BOOKING_ENVIRONMENT:-production}
+    volumes: ["booking-data:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${BOOKING_PORT:-8003}:8000"]
+    restart: unless-stopped
+
+volumes:
+  booking-data:
+
+secrets:
+  directory_dsn:
+    file: ${DIRECTORY_DSN_FILE:?a file holding the clinical_directory role's connection string}
