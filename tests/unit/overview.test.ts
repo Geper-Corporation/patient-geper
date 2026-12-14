@@ -21,7 +21,7 @@ describe("the testing overview", () => {
 
   it("counts each kind of test once", () => {
     expect(o.total).toBe(4);
-    expect(o.counts).toEqual({ report_released: 1, cancelled: 1, qc_failed: 1, in_progress: 1, preparing: 0 });
+    expect(o.counts).toEqual({ report_released: 1, cancelled: 1, qc_failed: 1, report_withdrawn: 0, in_progress: 1, preparing: 0 });
   });
   it("counts reports and the ones replaced by a newer version", () => {
     expect(o.released).toBe(2);

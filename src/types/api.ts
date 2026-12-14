@@ -19,6 +19,8 @@ export interface Order {
   /** Why the hospital cancelled it, in the words it recorded. Null when it recorded none. */
   cancellation_reason?: string | null;
   stages: Stage[];
+  /** A report released to the patient was later withdrawn and nothing current has replaced it. */
+  report_withdrawn?: boolean;
 }
 
 export interface OrderDetail {

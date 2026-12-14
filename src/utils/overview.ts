@@ -18,7 +18,7 @@ export interface Overview {
 }
 
 export function overview(tests: Test[], reportList: Report[], versions: ReportVersion[]): Overview {
-  const counts: Record<TestStatusKey, number> = { cancelled: 0, qc_failed: 0, report_released: 0, preparing: 0, in_progress: 0 };
+  const counts: Record<TestStatusKey, number> = { cancelled: 0, qc_failed: 0, report_withdrawn: 0, report_released: 0, preparing: 0, in_progress: 0 };
   const attention: Overview["attention"] = [];
   const rows: Overview["rows"] = [];
   for (const t of tests) {

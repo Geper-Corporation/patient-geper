@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorState, Loading, PageHeader } from "../components/common/ui";
 import { Shell } from "../components/layout/Shell";
 import { ForcedPasswordChange } from "../features/authentication/ForcedPasswordChange";
+import { ForgotPassword } from "../features/authentication/ForgotPassword";
 import { Login } from "../features/authentication/Login";
 import { useSession } from "../features/authentication/session";
 import { Dashboard } from "../features/dashboard/Dashboard";
@@ -51,6 +52,7 @@ export function App() {
       <Route path="/hospitals/:listingId/appointment" element={screen(Appointment)} />
       <Route path="/portal/login" element={<Login />} />
       <Route path="/portal/change-password" element={<ForcedPasswordChange />} />
+      <Route path="/portal/forgot-password" element={<ForgotPassword />} />
       <Route path="/portal" element={<Protected />}>
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />

@@ -88,7 +88,7 @@ export function Login() {
           <form onSubmit={submit} noValidate>
             {ended === "expired" && <Notice tone="warn" title="Your session has expired">Please sign in again.</Notice>}
             {ended === "signed_out" && <Notice tone="success">You have signed out.</Notice>}
-            {ended === "password_changed" && <Notice tone="success" title="Password changed">Sign in with your new password.</Notice>}
+            {(ended === "password_changed" || new URLSearchParams(location.search).get("reset") === "done") && <Notice tone="success" title="Password changed">Sign in with your new password.</Notice>}
             {ended === "sign_out_unconfirmed" && <Notice tone="warn" title="We couldn't confirm you were signed out">Close this browser, especially if it is shared.</Notice>}
             {status === "error" && <Notice tone="warn">The service may be unavailable at the moment.</Notice>}
             {!error && new URLSearchParams(location.search).get("sso") === "failed" && <Notice tone="danger">{PROVIDER_REFUSED}</Notice>}
@@ -104,10 +104,7 @@ export function Login() {
                 <Icon name={reveal ? "eyeOff" : "eye"} />
               </button>
             </div>
-            <details className="forgot">
-              <summary>Forgot password?</summary>
-              <p>Contact your hospital. They create patient accounts and can reset your password. For your security this portal cannot reset a password by email.</p>
-            </details>
+            <p className="forgot"><Link to="/portal/forgot-password">Forgot password?</Link></p>
 
             {choices && (
               <fieldset>

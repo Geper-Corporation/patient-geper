@@ -10,13 +10,14 @@ export const isStanding = (r: Report): r is StandingReport => !isWithdrawn(r);
 
 export const testName = (t: Test) => t.details?.test_name ?? "Genetic test";
 
-export type TestStatusKey = "cancelled" | "qc_failed" | "report_released" | "preparing" | "in_progress";
+export type TestStatusKey = "cancelled" | "qc_failed" | "report_withdrawn" | "report_released" | "preparing" | "in_progress";
 export interface TestStatus { key: TestStatusKey; label: string; tone: Tone; description: string }
 
 /** Cancelled and failed quality check come first: they are never presented as progress or success. */
 export function testStatus(o: Test): TestStatus {
   if (isCancelled(o)) return { key: "cancelled", label: "Cancelled", tone: "warn", description: `This test was cancelled, so no further steps will happen.${o.cancellation_reason ? ` Reason given by your hospital: ${o.cancellation_reason}` : ""}` };
   if (isQcFailed(o)) return { key: "qc_failed", label: "Needs attention", tone: "bad", description: "The sample did not pass the laboratory's quality check. Please contact your hospital." };
+  if (o.report_withdrawn && stageState(o, "report") !== "completed") return { key: "report_withdrawn", label: "Report withdrawn", tone: "warn", description: "The report for this test was withdrawn and is no longer valid. Your hospital will contact you about what happens next." };
   if (stageState(o, "report") === "completed") return { key: "report_released", label: "Report released", tone: "good", description: "A report for this test has been released to you." };
   if (stageState(o, "order") === "in_progress") return { key: "preparing", label: "Being prepared", tone: "neutral", description: "This order has not been placed with the laboratory yet." };
   const last = [...viewStages(o)].reverse().find((s) => s.tone === "done" || s.tone === "active");
@@ -32,7 +33,7 @@ export function matchesFilter(o: Test, f: TestFilter): boolean {
   const k = testStatus(o).key;
   if (f === "in_progress") return k === "in_progress" || k === "preparing";
   if (f === "completed") return k === "report_released";
-  if (f === "attention") return k === "qc_failed";
+  if (f === "attention") return k === "qc_failed" || k === "report_withdrawn";
   return k === "cancelled";
 }
 
