@@ -9,7 +9,7 @@
 #   ./stack.sh down     remove the containers and network this script created
 #
 # GEPER_DEV_NAME, GEPER_DEV_API_PORT and GEPER_DEV_STATE start a SECOND stack beside the first, leaving the first as it is.
-# GEPER_BACKEND_DIR points at a checkout of kislay-prasad/GEPER (default: ../GEPER beside this repository).
+# GEPER_BACKEND_DIR points at a checkout of Geper-Corporation/GEPER (default: ../GEPER beside this repository).
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
