@@ -151,6 +151,8 @@ describe("sign-in and session", () => {
 });
 
 describe("pages", () => {
+  // A report page asks for the approved patient report first; the download tests need one to exist.
+  const readyToDownload = { [`GET /portal/me/reports/${REPORT_2}/summary`]: { body: { report_id: REPORT_2, released_at: "2026-12-12T10:00:00Z", template_version: "patient-summary/1", items: [], next_steps: "", limits: "" } } };
   const open = async (path: string, routes: Routes = signedIn()) => { const fn = serve(routes); renderAt(path); return fn; };
 
   it("dashboard shows real counts and activity, and asks /portal/me once", async () => {
@@ -202,7 +204,7 @@ describe("pages", () => {
     URL.createObjectURL = vi.fn(() => "blob:synthetic");
     URL.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
-    const fn = await open(`/portal/reports/${REPORT_2}`, { ...signedIn(), [`GET /portal/me/reports/${REPORT_2}/document`]: { pdf: "genetic-report-2026-03-20.pdf" } });
+    const fn = await open(`/portal/reports/${REPORT_2}`, { ...signedIn(), ...readyToDownload, [`GET /portal/me/reports/${REPORT_2}/document`]: { pdf: "genetic-report-2026-03-20.pdf" } });
     await heading("Synthetic Panel report");
     expect(screen.getByText("Version 2 (this page)")).toBeInTheDocument();
     expect(calls(fn)).not.toContain(`GET /portal/me/reports/${REPORT_2}/document`); // only when asked for
@@ -217,16 +219,27 @@ describe("pages", () => {
   });
 
   it.each([
+    [401, "isn't ready to download"], // GEPER's answer when a released report has no sealed patient summary yet
     [404, "isn't ready to download"],
     [410, "has been withdrawn"],
     [503, "having a problem"],
   ])("a download answered %i explains itself and saves nothing", async (status, message) => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     click.mockClear(); // the spy above may still be in place
-    await open(`/portal/reports/${REPORT_2}`, { ...signedIn(), [`GET /portal/me/reports/${REPORT_2}/document`]: { status } });
+    await open(`/portal/reports/${REPORT_2}`, { ...signedIn(), ...readyToDownload, [`GET /portal/me/reports/${REPORT_2}/document`]: { status } });
     await userEvent.click(await screen.findByRole("button", { name: "Download report (PDF)" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(click).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a 404", { status: 404, body: { detail: "report_document_not_available" } }],
+    ["GEPER's refusal (401)", { status: 401 }],
+  ])("a report with no approved patient report says so on its page instead of offering a download (%s)", async (_name, answer) => {
+    const fn = await open(`/portal/reports/${REPORT_2}`, { ...signedIn(), [`GET /portal/me/reports/${REPORT_2}/summary`]: answer });
+    expect(await screen.findByText(/isn't ready to download yet/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download report (PDF)" })).toBeNull();
+    expect(calls(fn)).not.toContain(`GET /portal/me/reports/${REPORT_2}/document`);
   });
 
   it("a replaced report points to the newer version", async () => {
