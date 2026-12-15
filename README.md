@@ -1,7 +1,7 @@
 # GEPER Patient Portal
 
 A web application for **patients** to follow their genetic tests and see the status of their released reports. It talks to
-the GEPER backend ([`kislay-prasad/GEPER`](https://github.com/kislay-prasad/GEPER)). It has no staff, laboratory or
+the GEPER backend ([`Geper-Corporation/GEPER`](https://github.com/Geper-Corporation/GEPER)). It has no staff, laboratory or
 administration features.
 
 It has **not** been deployed to staging or production and is not claimed to be production-ready.

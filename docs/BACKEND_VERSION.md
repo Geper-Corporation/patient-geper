@@ -4,7 +4,7 @@ This portal talks to the GEPER backend only through its web address. It does not
 
 | Portal | Backend repo | Backend branch | Needs migrations |
 |---|---|---|---|
-| `patient-portal-only` | `kislay-prasad/GEPER` | `master` (GEPER pull requests 105 and 109) | up to `0045_record_provenance` |
+| `patient-portal-only` | `Geper-Corporation/GEPER` | `master` (GEPER pull requests 105 and 109) | up to `0045_record_provenance` |
 
 Report summaries: the portal shows master's sealed plain-language summary (option B1, migration 0040): fixed sentences,
 no gene names, sealed by the Approver who signed the report. The backend serves it only when
