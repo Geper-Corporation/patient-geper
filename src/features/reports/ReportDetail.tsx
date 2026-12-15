@@ -60,7 +60,7 @@ export function ReportDetail() {
                 doctor or {account.organisation_name} to talk through what it means for you.
               </p>
               <p>You can also ask your healthcare provider for the full clinical report, subject to your access rights and their policy.</p>
-              <div className="download"><DownloadReport key={report.report_id} reportId={report.report_id} /></div>
+              <div className="download"><DownloadReport key={report.report_id} reportId={report.report_id} checkReady /></div>
               <HospitalContact account={account} />
             </Card>
           )}
