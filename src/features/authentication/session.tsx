@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { forgetAppointments, forgetPhone } from "../../utils/soma-settings";
+import { forgetPatientData } from "../../utils/soma-settings";
 import { ApiError, onSessionEvent } from "../../services/api-client";
 import { auth } from "../../services/auth";
 import { patient as patientApi } from "../../services/patient";
@@ -28,6 +28,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   statusRef.current = status;
 
   const end = useCallback((reason: EndReason) => {
+    // EVERY path that ends a session arrives here -- a deliberate sign-out, an expiry, a 401, a password change -- so
+    // this is where the patient's own data leaves the device. Clearing it in signOut alone was not enough: on a shared
+    // computer the usual ending is a timeout, not a button (QA2-05).
+    forgetPatientData();
     setMe(null);
     setEnded(reason);
     setStatus("anonymous");
@@ -48,9 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    forgetPhone(); // the next person at this computer must not be offered it
-    forgetAppointments(); // nor see this patient's appointments
-    let reason: EndReason = "signed_out";
+    let reason: EndReason = "signed_out"; // end() below clears what was kept for this patient, on this and every other ending
     try {
       await auth.logout();
     } catch (e) {

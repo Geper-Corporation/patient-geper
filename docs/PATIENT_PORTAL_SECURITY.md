@@ -17,7 +17,7 @@ no independent security review or penetration test has been carried out.
 | Passwords | Server policy (12+ characters, blocklist); assigned passwords must be replaced; malformed requests are never echoed | backend, integration, browser |
 | Caching | `no-store` on portal answers; fetches use `cache: "no-store"` | integration |
 | Security headers | set by the reverse proxy, not the API (existing backend decision AUTH-11) | nginx template run locally |
-| Browser storage and logs | No web storage, no `console`, no analytics, no third-party requests | unit guard, browser tests |
+| Browser storage and logs | No `console`, no analytics, no third-party requests. Web storage holds four things and no records: the theme, the "Hey Soma" choices, the phone number last booked with and the appointments booked on this device. The last two name the patient and are removed on EVERY session ending (sign-out, expiry, any 401) by `forgetPatientData`; the first two name nobody and stay. | unit guard, `patient-data-leaves-on-session-end`, the expiry case in `app.test.tsx` |
 | Injection into the page | React escaping, no raw HTML, CSP without inline script or style | unit guard; CSP active in browser tests |
 | Errors | Plain-language messages; server text shown only for password rules | unit, browser |
 | Staff surface | Not in the application; reference proxy forwards only `/portal/` | unit guard, browser, nginx check |

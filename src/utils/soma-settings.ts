@@ -1,8 +1,12 @@
 // What the portal keeps in the browser, and nothing else does:
 // - the patient's choices for "Hey Soma": whether it listens, and whose voice answers (Ved unless they pick Ira), and
 //   whether they have chosen yet, so the visual assistant need not ask again and it need not be switched on at every visit;
-// - the phone number they last booked with, so SOMA can offer it instead of asking for it again. It is kept for that
-//   patient only, and removed when they sign out.
+// - the phone number they last booked with, so SOMA can offer it instead of asking for it again, and the appointments
+//   they booked (reference, hospital and time), for the reminder bell. Both are kept for that patient only and are
+//   removed whenever the session ENDS -- a deliberate sign-out, an expiry, or any 401 -- not only on sign-out: see
+//   forgetPatientData below, which SessionProvider.end calls on every one of those paths. On a shared device the usual
+//   case is a patient walking away and the session timing out, so clearing on sign-out alone left their phone number,
+//   hospital and appointment times on disk indefinitely (QA2-04, QA2-05).
 import { useSyncExternalStore } from "react";
 import type { Character } from "../services/soma-voice";
 
@@ -108,3 +112,11 @@ export function forgetAppointments() {
   appointmentsVersion++; changed();
 }
 export const useAppointmentsVersion = () => useSyncExternalStore(subscribe, () => appointmentsVersion);
+
+/** Everything kept for ONE patient. Called on every path that ends a session, so nothing identifying a patient outlives
+ *  their session on this device. The theme and the "Hey Soma" choices are deliberately NOT cleared: they belong to the
+ *  device, name nobody, and a patient who set them would have to set them again at every visit. */
+export function forgetPatientData() {
+  forgetPhone();
+  forgetAppointments();
+}

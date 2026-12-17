@@ -90,6 +90,29 @@ describe("sign-in and session", () => {
     expect(screen.queryByText("Test Person")).toBeNull();
   });
 
+  // QA2-05: an expiry is the usual ending on a shared computer, and it has to take the patient's own data off the
+  // device just as a deliberate sign-out does. It used to leave the phone number, the hospital and the appointment
+  // time behind, because only signOut cleared them.
+  it("takes the patient's phone number and appointments off the device when the session expires", async () => {
+    localStorage.setItem("soma-phone", JSON.stringify({ patient: "p-1", phone: "+91 90000 00001" }));
+    localStorage.setItem("soma-appointments", JSON.stringify({
+      patient: "p-1",
+      items: [{ reference: "BK-1", hospital: "GEPER Lab", starts_at: "2026-12-20T09:00", timezone: "Asia/Kolkata" }],
+    }));
+    localStorage.setItem("portal-theme", "dark"); // the device's own choice, which must survive
+    let authed = true;
+    serve({
+      ...signedIn(),
+      "GET /portal/me/consents": () => { authed = false; return { status: 401 }; },
+      "GET /portal/me/account": () => (authed ? { body: {} } : { status: 401 }),
+    });
+    renderAt("/portal/privacy");
+    expect(await screen.findByText("Your session has expired")).toBeInTheDocument();
+    expect(localStorage.getItem("soma-phone")).toBeNull();
+    expect(localStorage.getItem("soma-appointments")).toBeNull();
+    expect(localStorage.getItem("portal-theme")).toBe("dark");
+  });
+
   it("forces a password change before anything else", async () => {
     const fn = serve({ "GET /portal/me": { status: 403, body: { detail: "password_change_required" } } });
     renderAt("/portal/dashboard");

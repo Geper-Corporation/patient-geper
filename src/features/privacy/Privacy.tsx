@@ -58,6 +58,11 @@ export function Privacy() {
         <ul className="bullets">
           <li>You see only your own records, after signing in.</li>
           <li>The portal does not keep your records or password in your browser's storage, and asks the browser not to cache them.</li>
+          <li>
+            While you are signed in, this browser remembers the phone number you last booked with and the appointments you
+            booked, so we need not ask again. Both are removed as soon as your session ends, whether you sign out or it
+            simply expires.
+          </li>
           <li>It contains no advertising or analytics.</li>
           <li>On a shared computer, sign out and close the browser when you finish.</li>
         </ul>
