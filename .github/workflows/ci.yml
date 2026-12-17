@@ -36,3 +36,46 @@ jobs:
       - run: pip install -r soma-service/requirements.txt -r booking-service/requirements.txt pytest httpx
       - run: PYTHONPATH=soma-service python -m pytest soma-service/tests -v
       - run: PYTHONPATH=booking-service python -m pytest booking-service/tests -v
+
+  browser:
+    # The browser tests drive the production build against a disposable GEPER backend, so they are the only check that
+    # the portal and the backend still fit together. Without this job that fit rots unnoticed: it had, in four separate
+    # ways, until pull request 13. GEPER's master is taken as it is, unpinned -- a backend change that breaks the portal
+    # SHOULD fail here.
+    name: portal (browser tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: Geper-Corporation/GEPER
+          path: .geper-backend
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # A throw-away password for synthetic accounts in a database that lives in memory on this runner and is reachable
+      # only on the stack's private network. stack.sh reads it from this file; it is never committed.
+      - name: Make the disposable test password
+        run: openssl rand -hex 16 > .dev-stack-test-password
+      - name: Start the disposable backend
+        run: bash scripts/dev-backend/stack.sh up
+        env:
+          GEPER_BACKEND_DIR: ${{ github.workspace }}/.geper-backend
+      - run: npm run build
+      - run: npx playwright test
+      - name: Keep what the failures left behind
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-failures
+          path: test-results/
+          retention-days: 7
+      - name: Stop the backend
+        if: always()
+        run: bash scripts/dev-backend/stack.sh down
+        env:
+          GEPER_BACKEND_DIR: ${{ github.workspace }}/.geper-backend
