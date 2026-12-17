@@ -334,7 +334,11 @@ test("the sign-in background is decoration: genetic letters that never touch the
   });
   await expect.poll(async () => (await overlaps()).touching).toBe(0); // runs are re-checked as the card settles
   const fresh = await overlaps();
-  expect(fresh.shown).toBeGreaterThanOrEqual(page.viewportSize()!.width < 600 ? 3 : 20); // a phone has little room
+  // Some decoration survives: the backdrop is never blank. The floor is 1 on a phone, not a count of runs -- keeping
+  // clear of the wordmark, the tagline, the card and of other runs comes first (GeneticBackdrop.tsx), and on a 412px
+  // phone the card leaves room for only a couple. What matters on every screen is `touching`, asserted above and again
+  // once the card grows.
+  expect(fresh.shown).toBeGreaterThanOrEqual(page.viewportSize()!.width < 600 ? 1 : 20);
   await page.getByRole("button", { name: "Sign in" }).click(); // an empty submit makes the card taller
   await expect(page.getByRole("alert")).toBeVisible();
   await expect.poll(async () => (await overlaps()).touching).toBe(0);
