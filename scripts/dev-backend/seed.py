@@ -40,7 +40,13 @@ if os.environ.get("GEPER_DEV_SEED") != "disposable" or "@db:" not in DSN:
 
 # Development-only password for synthetic accounts. It is not kept in the repository: stack.sh passes it in from the
 # untracked file .dev-stack-test-password (the owner picks something easy to type there).
-PASSWORD = TEMPORARY_PASSWORD = os.environ["SEED_TEST_PASSWORD"]
+# Two values, because enrolment and a ready account are different states. enrol_patient_login always writes
+# password_reset_required = TRUE -- a password a member of staff assigned must be replaced -- so an account the browser
+# tests sign straight into has to go through the change, with a DIFFERENT password to change to. TEMPORARY_PASSWORD is
+# what staff assigned (Casey keeps it, to show the forced change); PASSWORD is what every other synthetic patient chose
+# for themselves. Both are published in seed.json as `temporary_password` and `password`.
+TEMPORARY_PASSWORD = os.environ["SEED_TEST_PASSWORD"]
+PASSWORD = f"{TEMPORARY_PASSWORD}-chosen"
 
 import clinical.data_access as data_access  # noqa: E402
 try:
@@ -51,6 +57,9 @@ import clinical.password_policy as password_policy  # noqa: E402
 from clinical.artifact_store import InMemoryObjectStore  # noqa: E402
 from clinical.bootstrap import apply_schema, ensure_roles  # noqa: E402
 from clinical.tests import test_w136_trends_retraction as helpers  # noqa: E402
+from clinical.tests.panel_fixture import org_user, record_panel  # noqa: E402
+from clinical.tests.second_approver import second_approver  # noqa: E402
+from clinical.data_access import PORTAL_RELEASE_CONSUMER  # noqa: E402
 
 # A complete SYNTHETIC analysis result, the one the report renderer's own tests use, so that the PDF can be rendered.
 sys.path.append("/src/geper")
@@ -97,6 +106,12 @@ def main():
     pathlib.Path(path).write_text(helpers.VCF_TEXT, encoding="utf-8")
     vcf = (path, hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest())
 
+    # The genes of the synthetic result document (tests/test_signoff.py's _VARIANT_SPECS). A report is limited to the
+    # genes of the ordered test, and a test that lists none reports NOTHING -- the backend raises PanelNotRecordedError
+    # rather than treat an empty panel as "every gene". So the panel has to be recorded here, and it has to cover these
+    # three, or the seeded report would come out empty.
+    PANEL = ("BRCA1", "MYH7", "TTN")
+
     def catalogue(org_id, name):
         test_id = uuid.uuid4()
         with conn.cursor() as cur:
@@ -104,6 +119,8 @@ def main():
                 "INSERT INTO tests (test_id, org_id, name, assembly, status, created_at) VALUES (%s,%s,%s,%s,%s,%s)",
                 (test_id, org_id, name, "GRCh38", "active", dt.datetime.now(dt.timezone.utc)),
             )
+        # the backend's own fixture helper, so this follows any change to how a panel is stored
+        record_panel(conn, org_id, test_id, org_user(conn, org_id), PANEL)
         conn.commit()
         return test_id
 
@@ -136,8 +153,10 @@ def main():
     # those routes is covered by the backend's own tests. The operator row below can never sign in.
     with conn.cursor() as cur:
         cur.execute(
+            # 'support_agent', not 'operator': migration 0054 gave the support team four roles and renamed the old
+            # 'operator' to exactly this one, with a CHECK that allows only the four. This row still cannot sign in.
             "INSERT INTO platform_operators (email, display_name, role, bootstrap_origin) "
-            "VALUES ('directory-seed@example.test', 'Synthetic directory seed', 'operator', TRUE) RETURNING operator_id"
+            "VALUES ('directory-seed@example.test', 'Synthetic directory seed', 'support_agent', TRUE) RETURNING operator_id"
         )
         operator_id = cur.fetchone()[0]
         for tag, city, phone, email, website, services in (
@@ -156,7 +175,13 @@ def main():
     def person(tag, name, email, password=PASSWORD, sex="F"):
         org = orgs[tag]
         patient_id = dao.create_patient(org["staff"], name, dt.date(1990, 4, 12), sex)
-        login_id = dao.enrol_patient_login(org["staff"], patient_id, email, password)
+        login_id = dao.enrol_patient_login(org["staff"], patient_id, email, TEMPORARY_PASSWORD)
+        conn.commit()
+        # Replace the assigned password through the patient's own writer, so the account is READY: without this every
+        # synthetic patient meets "Choose a new password" instead of their dashboard, because enrolment marks an
+        # assigned password as one to replace. Casey is reset to the assigned password afterwards, on purpose.
+        session = dao.patient_login(email, org["org_id"], TEMPORARY_PASSWORD)
+        dao.change_own_patient_password(session, TEMPORARY_PASSWORD, password)
         conn.commit()
         return patient_id, login_id
 
@@ -186,10 +211,24 @@ def main():
 
     def run(tag, patient_id, test_name, upto):
         org = dict(orgs[tag], test_id=catalogue(orgs[tag]["org_id"], test_name))
-        out = helpers._pipeline(dao, org, patient_id, vcf, upto, tag="synthetic")
-        conn.commit()
+        # The result documents must exist BEFORE the report is approved. The summary describes the documents the approval
+        # seal and the final PDF cover -- the backend's query takes only documents with created_at <= approved_at, "never
+        # a document recorded after sign-off" -- so recording them after a run straight to `released` left the report
+        # with nothing to summarise and seal_patient_summary raised "the report has no result document to summarise".
+        # The last two steps are the same writers _pipeline uses for them, in the same order, so the report still reaches
+        # `released` through the methods that own those states.
         if upto == "released" and summaries_supported:
+            out = helpers._pipeline(dao, org, patient_id, vcf, "under_review", tag="synthetic")
+            conn.commit()
             results(org, out)
+            dao.approve_report(second_approver(dao, org), out["report_id"])  # two-person approval: not the preparer
+            conn.commit()
+            dao._release_report(org["staff"], out["report_id"], consumer=PORTAL_RELEASE_CONSUMER,
+                                actor_id=org["staff"].user_id)
+            conn.commit()
+        else:
+            out = helpers._pipeline(dao, org, patient_id, vcf, upto, tag="synthetic")
+            conn.commit()
         # the second approver is created once per organisation and reused
         if "approver" in org:
             orgs[tag]["approver"] = org["approver"]

@@ -65,14 +65,20 @@ test("sign-in page, refusal and password help", async ({ page }) => {
   await signIn(page, "alex@example.test", "a wrong password value");
   await expect(page.getByRole("alert")).toContainText("We couldn't sign you in");
   await page.getByText("Forgot password?").click();
-  await expect(page.getByText("Contact your hospital. They create")).toBeVisible();
+  // The portal sends a code by email now; it no longer tells the patient to ring the hospital for a new password.
+  await expect(page.getByRole("heading", { level: 1, name: "Forgot your password?" })).toBeVisible();
+  await expect(page.getByText("we'll email you a code")).toBeVisible();
   await check(page, "login-refused");
 });
 
 test("every page for a patient with records", async ({ page }) => {
   await signIn(page);
   await h1(page, "Hello, Alex");
-  await expect(page.getByRole("list", { name: "Testing overview" })).toContainText("6 Total Tests");
+  // Seven, because the seed gives Alex seven: the four it drives through the pipeline (Hereditary Cancer, Exome,
+  // Pharmacogenomic, Cardiac) and three more for the other states (Carrier Screening, Metabolic, and a cancelled
+  // Hearing Loss Panel). Counted in the database, not guessed. Keep this in step with scripts/dev-backend/seed.py.
+  await expect(page.getByRole("list", { name: "Testing overview" })).toContainText("7 Total Tests");
+  await expect(page.getByRole("list", { name: "Testing overview" })).toContainText("2 Reports Ready");
   await check(page, "dashboard");
   const narrow = page.viewportSize()!.width <= 896;
   await expect(page.getByRole("button", { name: "Menu" })).toBeVisible({ visible: narrow });
@@ -97,7 +103,9 @@ test("every page for a patient with records", async ({ page }) => {
   await page.goto(`/app/portal/reports/${seed.alex.amendment_report_id}`);
   await h1(page, "Hereditary Cancer Panel report");
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download report (PDF)" }).click()]);
-  expect(download.suggestedFilename()).toMatch(/^genetic-report-\d{4}-\d{2}-\d{2}\.pdf$/);
+  // The backend names the file (services/reports.ts takes the server's name): a patient downloads the sealed
+  // plain-language summary, "genetic-report-summary-<date>.pdf". Either name is accepted, the date is the point.
+  expect(download.suggestedFilename()).toMatch(/^genetic-report(-summary)?-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(readFileSync((await download.path())!).subarray(0, 5).toString()).toBe("%PDF-");
   await expect(page.getByText("Version 2 (this page)")).toBeVisible();
   await check(page, "report-amended");
@@ -466,7 +474,7 @@ test("instant appointment matches the wanted time with the hospital's hours and 
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
 
-test("SOMA hands over a report, lists tests and books with a doctor, without the model", async ({ page }) => {
+test("SOMA hands over a report, lists tests and books with a doctor, without the model", async ({ page, context }) => {
   await signIn(page);
   await h1(page, "Hello, Alex");
   const card = page.getByRole("region", { name: "SOMA" });
@@ -474,7 +482,7 @@ test("SOMA hands over a report, lists tests and books with a doctor, without the
 
   await ask("Where is my report?");
   const download = page.waitForEvent("download");
-  await card.getByRole("button", { name: "Download report (PDF)" }).click();
+  await card.getByRole("button", { name: "Download report (PDF)" }).first().click(); // SOMA offers each ready report
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
   await check(page, "soma-report");
 
@@ -491,7 +499,18 @@ test("SOMA hands over a report, lists tests and books with a doctor, without the
   await card.getByRole("button", { name: "Confirm booking" }).click();
   await expect(card.locator(".booking-reference")).toHaveText(/^MGF-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   await check(page, "soma-booked");
-  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  // A booking made while SIGNED IN is remembered on this device, which is how the appointment bell can remind the
+  // patient and how SOMA answers "when is my appointment?". This used to assert that nothing at all was kept, which was
+  // simply untrue of a signed-in booking -- it asserts what the portal does, and what it must not do:
+  //   - nothing in sessionStorage, and nothing in localStorage but the appointments this patient booked;
+  //   - all of it gone the moment the session ENDS, expiry included, not only on a deliberate sign-out (QA2-04, QA2-05).
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(["soma-appointments"]);
+
+  await context.clearCookies(); // the session ends under the patient, as a timeout does
+  await ask("Where is my report?"); // the next request SOMA makes comes back 401, and the portal ends the session
+  await expect(page.getByText("Your session has expired")).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
 });
 
 test("no staff area exists", async ({ page }) => {

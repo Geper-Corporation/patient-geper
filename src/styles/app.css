@@ -530,6 +530,10 @@ dialog::backdrop { background: rgb(20 38 79 / .5); }
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "nav" "main"; grid-template-rows: auto auto 1fr; }
   .topbar { grid-area: top; position: sticky; top: 0; right: auto; z-index: 26; justify-content: space-between; gap: .5rem; min-height: 4rem; padding: .5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
   .topbar .brand { display: block; width: 8rem; flex: none; }
+  /* On a 320px phone this row -- wordmark, three round controls and the Menu button -- is about 11px wider than the
+     screen, and the whole page then scrolls sideways. The round controls are touch targets and keep their size, so the
+     Menu button drops its word and stands as its icon; the button keeps the accessible name "Menu" (Shell.tsx). */
+  @media (max-width: 22.5rem) { .menu-button-text { display: none; } .btn.menu-button { gap: 0; padding: 0 .6rem; } }
   .btn.menu-button { display: inline-flex; }
   .sidebar { display: none; border-right: 0; border-bottom: 1px solid var(--line); box-shadow: var(--shadow-raised); }
   .sidebar.open { display: block; }

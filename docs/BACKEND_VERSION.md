@@ -4,7 +4,7 @@ This portal talks to the GEPER backend only through its web address. It does not
 
 | Portal | Backend repo | Backend branch | Needs migrations |
 |---|---|---|---|
-| `patient-portal-only` | `Geper-Corporation/GEPER` | `master` (GEPER pull requests 105 and 109) | up to `0045_record_provenance` |
+| `patient-portal-only` | `Geper-Corporation/GEPER` | `master` (GEPER pull requests 105 and 109) | up to `0060_india_privacy` |
 
 Report summaries: the portal shows master's sealed plain-language summary (option B1, migration 0040): fixed sentences,
 no gene names, sealed by the Approver who signed the report. The backend serves it only when
@@ -23,3 +23,8 @@ If the backend changes one of these, update this file and the matching note in t
 
 To run the local test stack, create the untracked file `.dev-stack-test-password` in the repo root with the
 test password for the made-up accounts, then use `scripts/dev-backend/stack.sh`.
+
+The browser tests want a FRESH stack: `stack.sh up`, `npm run build`, then `npm run test:e2e`. They sign in many
+times and book appointments, so a database several runs old can start refusing the seeded sign-in; `stack.sh up`
+again clears that. The seed publishes two passwords in `.dev-stack/seed.json` -- `password` for the accounts that
+are ready to use, and `temporary_password`, the one a member of staff assigned, which only Casey still has.

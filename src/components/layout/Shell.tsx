@@ -61,8 +61,9 @@ export function Shell() {
           <ThemeLamp />
           <Bell />
           {patient && <ProfileMenu name={patient.name} onSignOut={() => setConfirming(true)} />}
-          <button ref={toggle} type="button" className="btn btn-small menu-button" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)}>
-            <Icon name={menu ? "close" : "menu"} size={18} />Menu
+          {/* aria-label, because the word is hidden on a 320px screen (app.css): the name stays "Menu" at every width. */}
+          <button ref={toggle} type="button" className="btn btn-small menu-button" aria-label="Menu" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)}>
+            <Icon name={menu ? "close" : "menu"} size={18} /><span className="menu-button-text">Menu</span>
           </button>
         </div>
       </header>
