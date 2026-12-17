@@ -30,6 +30,7 @@ BOOKING_PORT="${GEPER_DEV_BOOKING_PORT:-$((PORT + 200))}"
 SOMA="$NAME-soma"
 SOMA_PORT="${GEPER_DEV_SOMA_PORT:-$((PORT + 300))}"
 # Throw-away values for a database that lives in memory and is reachable only on the private network above.
+DB_IMAGE="${GEPER_DEV_DB_IMAGE:-pgvector/pgvector:0.8.7-pg16-bookworm@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f}"
 PG_PASSWORD=disposable_dev_only
 ROLE_PASSWORD=disposable_dev_only_role
 
@@ -113,8 +114,11 @@ case "${1:-}" in
     down
     docker build -q -t "$IMAGE" -f "$(hostpath "$HERE/Dockerfile")" "$(hostpath "$BACKEND/clinical")" >/dev/null
     docker network create "$NET" >/dev/null
+    # pgvector, not plain postgres: the backend's schema begins with CREATE EXTENSION vector, so a stock postgres:16
+    # image fails at the first statement with 'extension "vector" is not available'. Digest-pinned, as the repository
+    # pins its other images.
     docker run -d --name "$DB" --network "$NET" --network-alias db --tmpfs /var/lib/postgresql/data \
-      -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB=clinical postgres:16 >/dev/null
+      -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB=clinical "$DB_IMAGE" >/dev/null
     for _ in $(seq 1 60); do docker exec "$DB" pg_isready -h 127.0.0.1 -q && break; sleep 1; done
     mkdir -p "$STATE"
     docker run --rm --network "$NET" -v "$(hostpath "$BACKEND"):/src:ro" -v "$(hostpath "$HERE"):/seed:ro" -v "$(hostpath "$STATE"):/state" \
