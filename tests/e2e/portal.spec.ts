@@ -20,9 +20,9 @@ test.afterEach(async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-async function signIn(page: Page, email = "alex@example.test", password: string = seed.password) {
+async function signIn(page: Page, identifier = "alex@example.test", password: string = seed.password) {
   await page.goto("/app/portal/login");
-  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Mobile number or email address").fill(identifier);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
@@ -67,8 +67,21 @@ test("sign-in page, refusal and password help", async ({ page }) => {
   await page.getByText("Forgot password?").click();
   // The portal sends a code by email now; it no longer tells the patient to ring the hospital for a new password.
   await expect(page.getByRole("heading", { level: 1, name: "Forgot your password?" })).toBeVisible();
-  await expect(page.getByText("we'll email you a code")).toBeVisible();
+  await expect(page.getByText("we'll send you a code")).toBeVisible();
   await check(page, "login-refused");
+});
+
+// Most patients in India have a mobile number and no e-mail address, and migration 0061 lets a portal credential be
+// held by either. seed.py enrols Priya with a number and nothing else, so this is the only check that such a patient
+// can get in at all: the portal has to send `phone` rather than `email`, and the backend has to accept it.
+test("a patient with a mobile number and no email address can sign in", async ({ page }) => {
+  await signIn(page, seed.phone_only);
+  await h1(page, "Hello, Priya");
+  // and the same number typed the way a patient would, without the country code and with a space in it
+  await page.request.post("/portal/logout");
+  await signIn(page, seed.phone_only.replace("+91", "").replace(/^(\d{5})/, "$1 "));
+  await h1(page, "Hello, Priya");
+  await check(page, "login-by-mobile-number");
 });
 
 test("every page for a patient with records", async ({ page }) => {

@@ -200,7 +200,7 @@ describe("5. a parent or guardian signed in for a child", () => {
     });
     renderAt("/portal/login");
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText("Email address"), "meena@example.test");
+    await user.type(await screen.findByLabelText("Mobile number or email address"), "meena@example.test");
     await user.type(screen.getByLabelText("Password"), "a long synthetic password");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     await user.click(await screen.findByRole("radio", { name: "As guardian of Asha (Synthetic Hospital)" }));
@@ -231,8 +231,8 @@ describe("5. a parent or guardian signed in for a child", () => {
       <Route path="/portal/login" element={<p>sign in page</p>} />
     </RouterRoutes></MemoryRouter>);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Email address"), "meena@example.test");
-    await user.click(screen.getByRole("button", { name: "Email me a code" }));
+    await user.type(screen.getByLabelText("Mobile number or email address"), "meena@example.test");
+    await user.click(screen.getByRole("button", { name: "Send me a code" }));
     await user.type(await screen.findByLabelText("Code"), "123456");
     await user.type(screen.getByLabelText("New password"), "pw-pw-pw-pw-1");
     await user.type(screen.getByLabelText("New password again"), "pw-pw-pw-pw-1");
