@@ -47,6 +47,10 @@ if os.environ.get("GEPER_DEV_SEED") != "disposable" or "@db:" not in DSN:
 # for themselves. Both are published in seed.json as `temporary_password` and `password`.
 TEMPORARY_PASSWORD = os.environ["SEED_TEST_PASSWORD"]
 PASSWORD = f"{TEMPORARY_PASSWORD}-chosen"
+# The mobile number of the one synthetic patient who has no e-mail address. Nothing in this stack can text it -- no SMS
+# gateway is configured here -- which is the only reason it is safe to make one up; unlike `.test` for the addresses
+# above, there is no reserved range this is known to fall in, so it must never be used where messages can really go.
+PHONE_ONLY = "+919999900001"
 
 import clinical.data_access as data_access  # noqa: E402
 try:
@@ -181,6 +185,23 @@ def main():
         # synthetic patient meets "Choose a new password" instead of their dashboard, because enrolment marks an
         # assigned password as one to replace. Casey is reset to the assigned password afterwards, on purpose.
         session = dao.patient_login(email, org["org_id"], TEMPORARY_PASSWORD)
+        dao.change_own_patient_password(session, TEMPORARY_PASSWORD, password)
+        conn.commit()
+        return patient_id, login_id
+
+    def person_by_phone(tag, name, phone, password=PASSWORD, sex="F"):
+        """
+        A PATIENT WITH A MOBILE NUMBER AND NO E-MAIL ADDRESS -- which migration 0061 allows and which most patients in
+        India actually are. The portal's sign-in box has to take this number, so there has to be one here to type.
+
+        `phone_confirmed=True` stands in for the `phone_verify` round trip enrolment would normally make: this stack has
+        no SMS gateway, so no code could be texted and nothing would ever be confirmed.
+        """
+        org = orgs[tag]
+        patient_id = dao.create_patient(org["staff"], name, dt.date(1990, 4, 12), sex)
+        login_id = dao.enrol_patient_login(org["staff"], patient_id, None, TEMPORARY_PASSWORD, phone=phone, phone_confirmed=True)
+        conn.commit()
+        session = dao.patient_login(phone, org["org_id"], TEMPORARY_PASSWORD, by="phone")
         dao.change_own_patient_password(session, TEMPORARY_PASSWORD, password)
         conn.commit()
         return patient_id, login_id
@@ -334,6 +355,8 @@ def main():
     dao.reset_patient_password(orgs["north"]["staff"], casey_login, TEMPORARY_PASSWORD)
     person("north", "Dana Changer", "dana@example.test")
     person("north", "Lee Locked", "lee@example.test")
+    # the patient who has a phone and no e-mail address at all: the portal must let them in by that number
+    person_by_phone("north", "Priya Phoneonly", PHONE_ONLY)
     conn.commit()
     with open("/state/artifacts.pkl", "wb") as fh:
         pickle.dump(store._objects, fh)
@@ -343,6 +366,7 @@ def main():
             {
                 "password": PASSWORD,
                 "temporary_password": TEMPORARY_PASSWORD,
+                "phone_only": PHONE_ONLY,
                 "organisations": {k: {"org_id": str(v["org_id"]), "name": v["name"]} for k, v in orgs.items()},
                 "alex": {
                     "amended_order_id": str(amended["order_id"]),

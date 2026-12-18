@@ -10,7 +10,7 @@ const anonymous: Routes = { "GET /portal/me": { status: 401 } };
 
 async function signIn(email = "test.person@example.test", password = "a long synthetic password") {
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText("Email address"), email);
+  await user.type(await screen.findByLabelText("Mobile number or email address"), email);
   await user.type(screen.getByLabelText("Password"), password);
   await user.click(screen.getByRole("button", { name: "Sign in" }));
   return user;

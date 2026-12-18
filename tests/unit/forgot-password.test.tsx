@@ -27,8 +27,8 @@ function page() {
 }
 
 async function toCodeStep(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Email address"), "me@example.in");
-  await user.click(screen.getByRole("button", { name: "Email me a code" }));
+  await user.type(screen.getByLabelText("Mobile number or email address"), "me@example.in");
+  await user.click(screen.getByRole("button", { name: "Send me a code" }));
   await screen.findByLabelText("Code");
 }
 
@@ -77,8 +77,8 @@ describe("forgot my password", () => {
     serve(() => json(204, null), () => json(503, { detail: "reset_not_available" }));
     page();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Email address"), "me@example.in");
-    await user.click(screen.getByRole("button", { name: "Email me a code" }));
+    await user.type(screen.getByLabelText("Mobile number or email address"), "me@example.in");
+    await user.click(screen.getByRole("button", { name: "Send me a code" }));
     expect(await screen.findByText(NOT_AVAILABLE)).toBeInTheDocument();
   });
 });

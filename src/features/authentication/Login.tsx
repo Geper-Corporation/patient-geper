@@ -3,22 +3,26 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { Icon } from "../../components/common/Icon";
 import { Loading, Notice } from "../../components/common/ui";
 import { ApiError, errorMessage } from "../../services/api-client";
-import { auth, choiceKey, choiceLabel } from "../../services/auth";
+import { auth, choiceKey, choiceLabel, identify } from "../../services/auth";
 import type { OrganisationChoice } from "../../types/api";
 import { GeFilePencil } from "./GeFilePencil";
 import { GeneticBackdrop } from "./GeneticBackdrop";
 import { ProviderSignIn } from "./ProviderSignIn";
 import { useSession } from "./session";
-import { SignInCode, UNSENT_CODE } from "./SignInCode";
+import { SignInCode, UNSENT_CODE, UNSENT_TEXT_CODE } from "./SignInCode";
 
-export const REFUSED = "We couldn't sign you in. Check your email and password. After several failed attempts an account is locked for a while: wait before trying again, or contact your hospital.";
+export const REFUSED = "We couldn't sign you in. Check your mobile number or email address, and your password. After several failed attempts an account is locked for a while: wait before trying again, or contact your hospital.";
 
 export const PROVIDER_REFUSED = "We couldn't sign you in that way. It only works with the email address your hospital has for you. You can sign in with your password instead, or contact your hospital.";
 
 export function Login() {
   const { status, ended, refresh } = useSession();
   const location = useLocation();
-  const [email, setEmail] = useState("");
+  // ONE FIELD FOR EITHER WAY IN. A patient enrolled with a mobile number and no e-mail address (migration 0061) must
+  // not be asked for an address they do not have, and a patient who has only ever used a phone should not have to
+  // decide between two tabs before they can start typing: the first words they meet are "Mobile number". Which of the
+  // two the backend is sent is decided from what they typed, by `identify`.
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [choices, setChoices] = useState<OrganisationChoice[] | null>(null);
   const [orgId, setOrgId] = useState("");
@@ -48,18 +52,27 @@ export function Login() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (!email.trim() || !password) { setError("Enter your email address and password."); return; }
+    if (!identifier.trim() || !password) { setError("Enter your mobile number or email address, and your password."); return; }
     if (choices && !orgId) { setError(choices.some((c) => c.account_id && c.label) ? "Choose which record you want to sign in to." : "Choose which hospital you want to sign in to."); return; }
     setBusy(true);
     setError(null);
     setReveal(false);
     try {
-      const result = await auth.login(email, password, choices?.find((c) => choiceKey(c) === orgId));
+      const result = await auth.login(identifier, password, choices?.find((c) => choiceKey(c) === orgId));
       if (result.kind === "choose") setChoices(result.organisations);
       else if (result.kind === "code") { setPassword(""); setCodeStep(true); }
       else { setPassword(""); await refresh(); }
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? REFUSED : err instanceof ApiError && err.detail === "code_not_sent" ? UNSENT_CODE : errorMessage(err));
+      // `code_not_sent` on the number path means the hospital has no SMS gateway yet, which is an operations task and
+      // not something the patient can wait out: tell them so, and point at the way in that does work.
+      const byText = "phone" in identify(identifier);
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? REFUSED
+          : err instanceof ApiError && err.detail === "code_not_sent"
+            ? (byText ? UNSENT_TEXT_CODE : UNSENT_CODE)
+            : errorMessage(err),
+      );
     } finally {
       setBusy(false);
     }
@@ -81,7 +94,7 @@ export function Login() {
           <Link to="/portal/login" aria-current="page" replace>Sign In</Link>
           <Link to="/hospitals">Create Account</Link>
         </nav>
-        <h1>{codeStep ? "Check your email" : "Sign in to your account"}</h1>
+        <h1>{codeStep ? "Enter your sign-in code" : "Sign in to your account"}</h1>
         {status === "loading" ? <Loading label="Checking your session" /> : codeStep ? (
           <SignInCode onSignedIn={refresh} onRestart={(message) => { setCodeStep(false); setChoices(null); setOrgId(""); setError(message); }} />
         ) : (
@@ -95,8 +108,11 @@ export function Login() {
             {!error && new URLSearchParams(location.search).get("code") === "unsent" && <Notice tone="danger">{UNSENT_CODE}</Notice>}
             {error && <div ref={errorRef} tabIndex={-1}><Notice tone="danger">{error}</Notice></div>}
 
-            <label htmlFor="email">Email address</label>
-            <input id="email" type="email" autoComplete="username" value={email} maxLength={320} required aria-invalid={error !== null && !email.trim() ? true : undefined} onChange={(e) => { setEmail(e.target.value); if (choices) restart(); }} />
+            <label htmlFor="identifier">Mobile number or email address</label>
+            {/* `type="text"`, not `email` or `tel`: either is wrong for half the patients, and the browser would refuse
+                the other half's value. 320 is the address limit; a number is far shorter. */}
+            <input id="identifier" type="text" inputMode="text" autoComplete="username" autoCapitalize="none" spellCheck={false} value={identifier} maxLength={320} required aria-invalid={error !== null && !identifier.trim() ? true : undefined} aria-describedby="identifier-hint" onChange={(e) => { setIdentifier(e.target.value); if (choices) restart(); }} />
+            <p id="identifier-hint" className="hint">Your 10-digit mobile number, or the email address your hospital has for you. For a number from outside India, start with + and the country code.</p>
             <label htmlFor="password">Password</label>
             <div className="password-field">
               <input id="password" type={reveal ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" spellCheck={false} value={password} maxLength={1024} required aria-invalid={error !== null && !password ? true : undefined} onChange={(e) => { setPassword(e.target.value); if (choices) restart(); }} />
@@ -108,7 +124,7 @@ export function Login() {
 
             {choices && (
               <fieldset>
-                <legend>{choices.some((c) => c.account_id && c.label) ? "This email opens more than one record. Which do you want to see?" : "You have records at more than one hospital. Which do you want to see?"}</legend>
+                <legend>{choices.some((c) => c.account_id && c.label) ? "These details open more than one record. Which do you want to see?" : "You have records at more than one hospital. Which do you want to see?"}</legend>
                 {choices.map((c) => (
                   <label key={choiceKey(c)} className="choice">
                     <input type="radio" name="organisation" value={choiceKey(c)} checked={orgId === choiceKey(c)} onChange={() => setOrgId(choiceKey(c))} />
